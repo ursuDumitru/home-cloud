@@ -1,0 +1,49 @@
+@startuml upload_image
+title Scenario 4 - Upload one image
+
+skinparam shadowing false
+autonumber
+
+participant "Phone app\nFlutter frontend" as app
+participant "Home Cloud API\nRust backend" as api
+participant "Upload service\nRust application core" as upload
+participant "Media storage adapter" as storage
+database "PostgreSQL" as db
+
+note over app, db
+Precondition: Scenario 3 classified the image as missing and queued it.
+The app has a valid access token.
+end note
+
+app -> api: POST /uploads\nlocal media ID + filename + size + media type
+api -> upload: Begin idempotent upload
+upload -> db: Create or load upload session
+db --> upload: Upload ID and accepted offset
+upload --> api: Upload ID and accepted offset
+api --> app: Upload ID and accepted offset
+
+app -> app: Open original image as a byte stream
+app -> api: PUT /uploads/{id}/content\nbytes starting at accepted offset
+api -> upload: Stream bytes
+upload -> storage: Write staging object and calculate SHA-256
+storage --> upload: Stored size and checksum
+upload -> db: Save received size
+upload --> api: Bytes accepted
+api --> app: Bytes accepted
+
+app -> api: POST /uploads/{id}/complete\nexpected size
+api -> upload: Complete upload
+upload -> storage: Verify and promote original
+storage --> upload: Immutable storage key + checksum
+upload -> db: Transaction: create asset and processing job
+db --> upload: Asset committed
+upload --> api: Asset ID
+api --> app: Backup complete + asset ID
+app -> app: Mark local queue item as backed up
+
+note over app, db
+Repeating begin or complete with the same idempotency information returns
+the same upload or asset instead of creating a duplicate.
+end note
+@enduml
+

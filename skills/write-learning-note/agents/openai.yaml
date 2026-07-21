@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Learning Note"
+  short_description: "Turn unclear project concepts into lessons"
+  default_prompt: "Use $write-learning-note to explain this concept and add a focused lesson under docs/learning."

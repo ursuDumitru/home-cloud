@@ -1,116 +1,58 @@
-# Home Cloud Project
+# Home Cloud
 
-## Static ip and ssh for the server
+Home Cloud is a learning-oriented, self-hosted application for backing up original
+photos and videos from iOS and Android phones to a private server.
 
-### 1. Configure
+The project is currently in the architecture and requirements phase. It is not
+yet suitable as the only copy of important media.
 
-```bash
-# Set an identifiable hostname
-sudo hostnamectl set-hostname home-cloud
-# reboot
+## Current direction
 
-# Install and start SSH
-sudo apt update
-sudo apt install -y openssh-server
-sudo systemctl enable --now ssh
-sudo systemctl status ssh --no-pager
-# The status should say `active (running)`
+- Rust modular-monolith backend
+- Flutter mobile client
+- PostgreSQL metadata
+- Replaceable media-storage adapter
+- LAN-first deployment with no router port forwarding
+- Independent server copies: deleting phone media does not delete backed-up media
 
-# Configure the firewall
-sudo ufw allow OpenSSH
-sudo ufw enable
-sudo ufw status
-# You should see an SSH rule allowing port 22.
-# Do not configure port forwarding for port 22 on your router.
-```
+See the [documentation index](docs/README.md),
+[architecture overview](docs/architecture/overview.md),
+[repository layout](docs/architecture/repository-layout.md), and
+[incremental TODO](docs/architecture/todo.md).
 
-### 2. Find the laptop`s network details
+## Local configuration and privacy
 
-```bash
-whoami          # username
-hostname -I     # ip add
-ip -br link     # Ethernet or Wi-Fi MAC address
-```
-
-Reserve the IP in your router
-
-- Open your router`s administration page
-- `http://192.168.1.1` or `http://192.168.0.1`
-- Find a setting named something like:
-  - DHCP reservation
-  - Static lease
-  - Address reservation
-- Reserve the laptop`s current IP for its Ethernet or Wi-Fi MAC address.
-
-### 3. Prevent suspension when the lid closes
+Personal infrastructure values must not be committed. Copy the public template
+and populate the ignored local file:
 
 ```bash
-# disable all sleep modes
-sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+cp docs/config/.env.example .env
 
-# NOTE: You can reverse this later with
-sudo systemctl unmask sleep.target suspend.target hibernate.target hybrid-sleep.target
+# To set the env
+source .env
 ```
 
-### 4. Verify the 1 TB SSD
+Local-only values include:
 
-```bash
-findmnt -no SOURCE,FSTYPE,OPTIONS,TARGET /home/${USER}/${SSD}
+- Hostname and SSH alias
+- LAN and router addresses
+- Wi-Fi MAC address
+- Operating-system username
+- SSD, NAS, and backup paths
+- Database credentials
+- Authentication secrets and private keys
 
-# Test that your account can write to it
-touch /home/${USER}/${SSD}/.write-test
-rm /home/${USER}/${SSD}/.write-test
+`.env` and its environment-specific variants are ignored by Git. Only sanitized
+templates such as [`docs/config/.env.example`](docs/config/.env.example) should be
+committed. Before making the repository public, inspect both the current files and
+the complete Git history because `.gitignore` cannot remove information from
+earlier commits.
 
-# Check whether it has a persistent mount configuration:
-grep -F "/home/${USER}/${SSD}" /etc/fstab
-```
+Active host setup and hardening work is tracked in
+[Feature 0000: Host readiness and private configuration](docs/features/0000-host-readiness-and-private-configuration.md).
 
-### 5. Create an SSH key on your main PC
+## Security boundary
 
-```powershell
-ssh -V
-
-# Then create a dedicated key
-ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\home-cloud_ed25519" -C "main-pc-to-home-cloud"
-
-# Copy the public key to Ubuntu, replacing the username and IP:
-Get-Content "$env:USERPROFILE\.ssh\home-cloud_ed25519.pub" |
-    ssh ${USER}@${IP-ADD-UBUNTU} "umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys"
-# Enter the Ubuntu account password when requested.
-# Test key authentication:
-ssh -i "$env:USERPROFILE\.ssh\home-cloud_ed25519" ${USER}@${IP-ADD-UBUNTU}
-```
-
-### 6. Add a convenient SSH alias
-
-- Open file `"$env:USERPROFILE\.ssh\config"`
-- Add:
-
-```txt
-Host home-cloud
-    HostName ${IP-ADD-UBUNTU}
-    User ${USER}
-    IdentityFile ~/.ssh/home-cloud_ed25519
-```
-
-- Now connecting should be as simple as: `ssh home-cloud`
-
-### 7. Disable password-based SSH
-
-- NOTE: Only do this after `ssh home-cloud` works with the key.
-
-```bash
-# On the Ubuntu laptop or through your SSH session:
-sudo nano /etc/ssh/sshd_config.d/00-home-cloud.conf
-
-# Enter
-PermitRootLogin no
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-PubkeyAuthentication yes
-AllowUsers ${USER}
-
-# Validate and reload SSH:
-sudo sshd -t
-sudo systemctl reload ssh
-```
+The initial service is intended for a trusted home network. Do not expose SSH or
+application ports directly through router port forwarding. Remote access, if
+added later, requires a separate threat-model and VPN decision.

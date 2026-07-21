@@ -1,0 +1,39 @@
+@startuml first_login
+title Scenario 1 - First login and device registration
+
+skinparam shadowing false
+autonumber
+
+actor "Phone owner" as owner
+participant "Phone app\nFlutter frontend" as app
+participant "Home Cloud API\nRust backend" as api
+database "PostgreSQL" as db
+
+note over owner, db
+Precondition: the owner has an account, but this phone is not registered.
+end note
+
+owner -> app: Enter server address, username, password
+app -> api: POST /login\nusername + password + device information
+api -> db: Find user by username
+db --> api: User and password hash
+api -> api: Verify password
+
+alt Credentials are valid
+    api -> db: Register this phone
+    api -> db: Create refresh-token record
+    db --> api: Device ID and saved session
+    api --> app: Access token + refresh token + device ID
+    app -> app: Store tokens in secure phone storage
+    app --> owner: Login successful
+else Credentials are invalid
+    api --> app: 401 Invalid credentials
+    app --> owner: Show login error
+end
+
+note over app, api
+The password is sent only over HTTPS and is never stored by the phone app
+after login. PostgreSQL stores a password hash, not the original password.
+end note
+@enduml
+

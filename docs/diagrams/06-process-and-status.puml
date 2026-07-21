@@ -1,0 +1,39 @@
+@startuml process_and_status
+title Scenario 6 - Process uploaded media and report status
+
+skinparam shadowing false
+autonumber
+
+participant "Phone app\nFlutter frontend" as app
+participant "Home Cloud API\nRust backend" as api
+participant "Background worker\nRust backend" as worker
+database "PostgreSQL" as db
+participant "Media storage adapter" as storage
+participant "FFmpeg or image tool" as tool
+
+note over app, tool
+Precondition: Scenario 4 or 5 stored an immutable original and created a
+processing job. Backup is already durable even though processing is pending.
+end note
+
+worker -> db: Claim next pending job
+db --> worker: Job + asset storage key
+worker -> storage: Open immutable original
+storage --> worker: Original byte stream
+worker -> tool: Extract metadata and create thumbnail
+tool --> worker: Metadata + thumbnail
+worker -> storage: Store derived thumbnail
+storage --> worker: Thumbnail storage key
+worker -> db: Save metadata, thumbnail key, and completed status
+
+app -> api: GET /assets/{id}/status
+api -> db: Read asset processing status
+db --> api: completed + basic metadata
+api --> app: Processing complete + metadata
+
+note over app, db
+Deleting the original from the phone does not send a cloud-delete request.
+The Home Cloud asset remains stored.
+end note
+@enduml
+

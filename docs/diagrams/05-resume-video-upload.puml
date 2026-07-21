@@ -1,0 +1,46 @@
+@startuml resume_video_upload
+title Scenario 5 - Resume an interrupted video upload
+
+skinparam shadowing false
+autonumber
+
+participant "Phone app\nFlutter frontend" as app
+participant "Home Cloud API\nRust backend" as api
+participant "Upload service\nRust application core" as upload
+participant "Media storage adapter" as storage
+database "PostgreSQL" as db
+
+note over app, db
+Precondition: Scenario 4 began a video upload, but the connection stopped
+before every byte arrived. The upload ID is stored in the phone queue.
+end note
+
+app -> api: HEAD /uploads/{id}
+api -> upload: Get accepted offset
+upload -> db: Read upload session
+db --> upload: State + accepted offset
+upload --> api: Accepted offset
+api --> app: Accepted offset
+
+app -> app: Open video and seek to accepted offset
+
+loop While video bytes remain
+    app -> api: PATCH /uploads/{id}\noffset + next byte chunk
+    api -> upload: Validate offset and stream chunk
+    upload -> storage: Append chunk to staging object
+    storage --> upload: New stored offset
+    upload -> db: Save new accepted offset
+    upload --> api: New accepted offset
+    api --> app: Chunk accepted
+end
+
+app -> api: POST /uploads/{id}/complete\nexpected total size
+api -> upload: Verify and complete
+upload -> storage: Check size/checksum and promote original
+storage --> upload: Immutable storage key + checksum
+upload -> db: Transaction: create asset and processing job
+db --> upload: Asset committed
+upload --> api: Asset ID
+api --> app: Backup complete + asset ID
+@enduml
+

@@ -1,0 +1,38 @@
+@startuml check_phone_media
+title Scenario 3 - Discover and check one phone image
+
+skinparam shadowing false
+autonumber
+
+participant "Phone photo library" as library
+participant "Phone app\nFlutter frontend" as app
+participant "Home Cloud API\nRust backend" as api
+database "PostgreSQL" as db
+
+note over library, db
+Precondition: Scenario 2 succeeded; the app has a valid access token and
+permission to read the phone photo library.
+end note
+
+app -> library: Request media changed since last scan
+library --> app: Local media ID + type + size + capture time
+app -> app: Compare with durable local upload queue
+
+alt Item is not known locally
+    app -> api: POST /assets/check\ndevice ID + local media ID + size
+    api -> db: Find device-media identity
+
+    alt Already backed up
+        db --> api: Existing asset ID
+        api --> app: backed_up + asset ID
+        app -> app: Mark local item as backed up
+    else Not backed up
+        db --> api: No asset
+        api --> app: missing
+        app -> app: Add item to durable upload queue
+    end
+else Item is already marked as backed up
+    app -> app: Continue with next library item
+end
+@enduml
+
