@@ -3,7 +3,8 @@
 Home Cloud is a learning-oriented, self-hosted application for backing up original
 photos and videos from iOS and Android phones to a private server.
 
-The project is currently in the architecture and requirements phase. It is not
+The project is in early implementation. The runnable backend skeleton exists,
+but photo and video backup behavior has not been implemented. Home Cloud is not
 yet suitable as the only copy of important media.
 
 ## Current direction
@@ -50,6 +51,44 @@ earlier commits.
 
 Active host setup and hardening work is tracked in
 [Feature 0000: Host readiness and private configuration](docs/features/0000-host-readiness-and-private-configuration.md).
+
+## Backend development
+
+The repository root is a virtual Cargo workspace. It coordinates the Rust
+packages but is not itself a Rust package; the current API binary package lives
+under `backend/crates/home-cloud-api`.
+
+After creating the ignored `.env` as described above, start the API from the
+repository root:
+
+```bash
+cargo run -p home-cloud-api
+```
+
+The development configuration binds the API to loopback, so request its liveness
+endpoint from another terminal on the server:
+
+```bash
+curl --fail --silent http://127.0.0.1:8080/health/live
+```
+
+The exact successful contract is:
+
+- method and path: `GET /health/live`;
+- status: `200 OK`;
+- content type: `application/json`;
+- response value: `{"status":"alive"}`.
+
+Liveness means only that the API process can answer HTTP. It does not check or
+imply PostgreSQL connectivity, media-storage access, worker availability, or
+overall application readiness.
+
+Press Ctrl+C in the API terminal for a normal graceful shutdown. Run the complete
+Feature 0001 quality and process checks with:
+
+```bash
+bash test/regression/feature-0001/run.sh
+```
 
 ## Security boundary
 

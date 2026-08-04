@@ -1,7 +1,8 @@
 # Home Cloud documentation
 
-This directory records the design before implementation begins. The project does
-not need to be a Cargo workspace for these documents to exist.
+This directory records architecture, requirements, active and completed feature
+work, configuration guidance, diagrams, and learning notes. Documentation must
+remain consistent with the incrementally implemented system.
 
 ## Documents
 

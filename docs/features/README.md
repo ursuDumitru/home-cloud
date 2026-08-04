@@ -17,4 +17,4 @@ When a feature starts:
 ## Features
 
 - [0000: Host readiness and private configuration](0000-host-readiness-and-private-configuration.md) — Complete
-- [0001: Backend skeleton](0001-backend-skeleton.md) — In progress
+- [0001: Backend skeleton](0001-backend-skeleton.md) — Complete
